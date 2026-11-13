@@ -104,6 +104,8 @@ public class CatapultGear : MonoBehaviour
 
 	internal static readonly HashSet<Aircraft> Attached = new HashSet<Aircraft>();
 
+	private static readonly HashSet<CatapultGear> Live = new HashSet<CatapultGear>();
+
 	private CatapultState currentState;
 
 	private Aircraft currentAircraft;
@@ -206,6 +208,7 @@ public class CatapultGear : MonoBehaviour
 
 	private void Start()
 	{
+		Live.Add(this);
 		launchDirection = base.transform.forward;
 		Player playerInput = GameManager.playerInput;
 		if (playerInput != null)
@@ -220,6 +223,7 @@ public class CatapultGear : MonoBehaviour
 
 	private void OnDestroy()
 	{
+		Live.Remove(this);
 		GameManager.playerInput?.RemoveInputEventDelegate(OnGearButtonDown, UpdateLoopType.Update, InputActionEventType.ButtonJustPressed, "Gear");
 	}
 
@@ -360,11 +364,87 @@ public class CatapultGear : MonoBehaviour
 		}
 	}
 
+	internal static void GearPressed()
+	{
+		foreach (CatapultGear catapult in new List<CatapultGear>(Live))
+		{
+			if (catapult != null)
+			{
+				catapult.OnGear();
+			}
+		}
+	}
+
+	internal static bool Holds(Aircraft aircraft)
+	{
+		foreach (CatapultGear catapult in Live)
+		{
+			if (catapult == null)
+			{
+				continue;
+			}
+			if (catapult.currentAircraft == aircraft && (catapult.currentState == CatapultState.Positioning || catapult.currentState == CatapultState.PreLaunch))
+			{
+				return true;
+			}
+			if (catapult.awaitingGearInput && catapult.pendingAircraft == aircraft && catapult.InTrigger(catapult.pendingGearTransform))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private bool InTrigger(Transform t)
+	{
+		if (t == null || triggerCollider == null)
+		{
+			return false;
+		}
+		Vector3 position = t.position;
+		return (triggerCollider.ClosestPoint(position) - position).sqrMagnitude < 9f;
+	}
+
+	private bool TrackIntact()
+	{
+		if (catapultRigidbody == null)
+		{
+			return true;
+		}
+		for (int i = 0; i < 3; i++)
+		{
+			Vector3 origin = base.transform.TransformPoint(0f, 5f, launchDistance * (0.2f + 0.3f * (float)i));
+			bool flag = false;
+			RaycastHit[] array = Physics.RaycastAll(origin, -base.transform.up, 15f, -1, QueryTriggerInteraction.Ignore);
+			foreach (RaycastHit raycastHit in array)
+			{
+				if (raycastHit.rigidbody == catapultRigidbody)
+				{
+					flag = true;
+					break;
+				}
+			}
+			if (!flag)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private void OnGearButtonDown(InputActionEventData data)
+	{
+		OnGear();
+	}
+
+	private void OnGear()
 	{
 		if (awaitingGearInput)
 		{
-			BeginPositioning(pendingAircraft, pendingAeroPart, pendingRigidbody, pendingShuttleOffset, pendingGearTransform);
+			if ((Object)(object)pendingAircraft != null && InTrigger(pendingGearTransform) && TrackIntact())
+			{
+				BeginPositioning(pendingAircraft, pendingAeroPart, pendingRigidbody, pendingShuttleOffset, pendingGearTransform);
+			}
 			ClearPending();
 		}
 		else if ((Object)(object)currentAircraft != null && GameManager.IsLocalAircraft(currentAircraft) && (currentState == CatapultState.Positioning || currentState == CatapultState.PreLaunch))
@@ -579,6 +659,11 @@ public class CatapultGear : MonoBehaviour
 		}
 	}
 
+	private void OnTriggerStay(Collider other)
+	{
+		OnTriggerEnter(other);
+	}
+
 	private void OnTriggerEnter(Collider other)
 	{
 		if (currentState != CatapultState.Idle || other == null)
@@ -596,7 +681,7 @@ public class CatapultGear : MonoBehaviour
 			return;
 		}
 		Aircraft aircraft = unitPart.parentUnit as Aircraft;
-		if ((Object)(object)aircraft == null)
+		if ((Object)(object)aircraft == null || (awaitingGearInput && (Object)(object)pendingAircraft == (Object)(object)aircraft) || !TrackIntact())
 		{
 			return;
 		}
@@ -762,7 +847,15 @@ public class CatapultGear : MonoBehaviour
 
 	private void BeginLaunch()
 	{
-		if (currentState == CatapultState.PreLaunch)
+		if (currentState == CatapultState.PreLaunch && !TrackIntact())
+		{
+			if (GameManager.IsLocalAircraft(currentAircraft))
+			{
+				ReportStatus("Catapult Damaged");
+			}
+			CancelCatapult();
+		}
+		else if (currentState == CatapultState.PreLaunch)
 		{
 			currentState = CatapultState.Launching;
 			deflectorFullyRaised = false;

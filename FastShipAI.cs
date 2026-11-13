@@ -54,6 +54,8 @@ public class FastShipAI : ShipAI
 
 	protected float lastPassAngle = -1f;
 
+	protected float lastObstacleRefresh;
+
 	protected new void Awake()
 	{
 		base.Awake();
@@ -105,7 +107,7 @@ public class FastShipAI : ShipAI
 		}
 		else if (!FastMath.InRange(destination, globalPosition, 1000f))
 		{
-			SetDestination(globalPosition);
+			SetDestination(new GlobalPosition(Seaward(globalPosition.AsVector3())));
 			state = ShipAIState.navigating;
 		}
 	}
@@ -162,6 +164,12 @@ public class FastShipAI : ShipAI
 			return;
 		}
 		lastSteeringUpdate = Time.timeSinceLevelLoad;
+		if (ship.speed > 1f && Time.timeSinceLevelLoad - lastObstacleRefresh > 1f)
+		{
+			lastObstacleRefresh = Time.timeSinceLevelLoad;
+			shoreObstacle.Transform.position = Vector3.forward * 200000f;
+			UpdateObstacles();
+		}
 		SteeringInfo? shipSteerpoint = pathfinder.GetShipSteerpoint(ship.GlobalPosition(), base.transform.forward, ship.speed, stayOnRoad: false, keel);
 		Vector3 vector = (shipSteerpoint.HasValue ? shipSteerpoint.Value.steerVector.normalized : ((Component)(object)ship).transform.forward);
 		Vector3 vector2 = Vector3.zero;
@@ -277,24 +285,27 @@ public class FastShipAI : ShipAI
 			vector5 = -vector5;
 		}
 		Vector3 vector6 = vector4 + vector5 * standoffDistance;
-		GlobalPosition b = default(GlobalPosition);
-		if (NetworkSceneSingleton<LevelInfo>.i.seaLanes.TryGetNearestPoint(new GlobalPosition(vector6), out b, out _) && FastMath.Distance(vector6.ToGlobalPosition(), b) < waypointClampRadius)
-		{
-			vector6 = b.AsVector3();
-		}
+		vector6 = Seaward(vector6);
 		if (FastMath.Distance(vector, vector6) < waypointMinDistance)
 		{
 			num += 45f;
 			f = num * (MathF.PI / 180f);
 			vector4 = vector2 + new Vector3(Mathf.Cos(f) * continuationDistance, 0f, Mathf.Sin(f) * continuationDistance);
 			vector6 = vector4 + vector5 * standoffDistance;
-			GlobalPosition b2 = default(GlobalPosition);
-			if (NetworkSceneSingleton<LevelInfo>.i.seaLanes.TryGetNearestPoint(new GlobalPosition(vector6), out b2, out _) && FastMath.Distance(vector6.ToGlobalPosition(), b2) < waypointClampRadius)
-			{
-				vector6 = b2.AsVector3();
-			}
+			vector6 = Seaward(vector6);
 		}
 		return new GlobalPosition(vector6);
+	}
+
+	protected Vector3 Seaward(Vector3 point)
+	{
+		GlobalPosition position = new GlobalPosition(point);
+		bool dry = PathfindingAgent.RaycastTerrain(position, out RaycastHit hit) && hit.point.y > Datum.LocalSeaY - 15f;
+		if (NetworkSceneSingleton<LevelInfo>.i.seaLanes.TryGetNearestPoint(position, out GlobalPosition nearest, out _) && (dry || FastMath.Distance(position, nearest) < waypointClampRadius))
+		{
+			return nearest.AsVector3();
+		}
+		return point;
 	}
 
 	protected new void CheckObstacles()

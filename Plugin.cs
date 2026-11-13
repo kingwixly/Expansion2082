@@ -14,7 +14,7 @@ public static class MyPluginInfo
 {
 	public const string PLUGIN_GUID = "Blueprinter.shippack1";
 	public const string PLUGIN_NAME = "Blueprinter.shippack1";
-	public const string PLUGIN_VERSION = "1.0.0";
+	public const string PLUGIN_VERSION = "1.0.1";
 }
 
 [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
@@ -35,6 +35,7 @@ public class Plugin : BaseUnityPlugin
 	internal static ConfigEntry<float> ChillTbm;
 	internal static ConfigEntry<bool> MindYourOwn;
 	internal static ConfigEntry<bool> ShellsArentMissiles;
+	internal static ConfigEntry<bool> OneShotPerMissile;
 
 	private void Awake()
 	{
@@ -53,6 +54,7 @@ public class Plugin : BaseUnityPlugin
 		ChillTbm = Config.Bind("Chill", "ChillTbm", 45f, "");
 		MindYourOwn = Config.Bind("Targeting", "MindYourOwn", true, "");
 		ShellsArentMissiles = Config.Bind("Targeting", "ShellsArentMissiles", true, "");
+		OneShotPerMissile = Config.Bind("Targeting", "OneShotPerMissile", true, "");
 		Harmony harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
 		harmony.PatchAll();
 
