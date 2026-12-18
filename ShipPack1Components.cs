@@ -22,16 +22,24 @@ public class GroundEffectPart : ShipPart
 	public Vector3 extraFloatDrag = new Vector3(1f, 1f, 0.005f);
 
 	[NonSerialized] public float lastHeight, lastLift;
-	static FieldInfo _heightField;
+	static FieldInfo _heightField, _areaField;
 
 	public override void Awake()
 	{
 		base.Awake();
-		if (buoyancyHeight > 0f)
+		if (_heightField == null) _heightField = typeof(ShipPart).GetField("height", BindingFlags.NonPublic | BindingFlags.Instance);
+		if (_areaField == null) _areaField = typeof(ShipPart).GetField("surfaceArea", BindingFlags.NonPublic | BindingFlags.Instance);
+		Collider[] colliders = GetComponents<Collider>();
+		if (colliders.Length > 1)
 		{
-			if (_heightField == null) _heightField = typeof(ShipPart).GetField("height", BindingFlags.NonPublic | BindingFlags.Instance);
-			_heightField?.SetValue(this, buoyancyHeight);
+			Bounds all = colliders[0].bounds;
+			foreach (Collider c in colliders) all.Encapsulate(c.bounds);
+			bounds = all;
+			collisionExtents = all.extents;
+			_areaField?.SetValue(this, all.extents.x * all.extents.z);
+			_heightField?.SetValue(this, all.extents.y);
 		}
+		if (buoyancyHeight > 0f) _heightField?.SetValue(this, buoyancyHeight);
 		enabled = liftShare > 0f || airDrag > 0f || sideDrag > 0f || (extraFloats != null && extraFloats.Length > 0);
 	}
 
@@ -45,7 +53,7 @@ public class GroundEffectPart : ShipPart
 
 		float h = p.y - Datum.LocalSeaY;
 		lastHeight = h; lastLift = 0f;
-		float fwd = Vector3.Dot(rb.velocity, root.forward);
+		float fwd = Vector3.Dot(rb.linearVelocity, root.forward);
 		if (liftShare > 0f && fwd > 0f && h > 0f)
 		{
 			float lift = liftShare * rb.mass * Physics.gravity.magnitude * Mathf.Max(liftBySpeed.Evaluate(fwd), 0f) * Mathf.Max(liftByHeight.Evaluate(h), 0f);
@@ -83,7 +91,7 @@ public class DontDie : MonoBehaviour
 	void Awake()
 	{
 		_rb = GetComponent<Rigidbody>();
-		if (_rb != null) _drag = _rb.angularDrag;
+		if (_rb != null) _drag = _rb.angularDamping;
 	}
 
 	void FixedUpdate()
@@ -93,7 +101,7 @@ public class DontDie : MonoBehaviour
 		bool level = Vector3.Dot(transform.up, Vector3.up) > 0.85f && Mathf.Abs(Vector3.Dot(transform.forward, Vector3.up)) < 0.15f;
 		if (_rb != null && !_rb.isKinematic && Time.time - _landed > 1f)
 		{
-			if (_drag >= 0f) _rb.angularDrag = _drag;
+			if (_drag >= 0f) _rb.angularDamping = _drag;
 			if (!level)
 			{
 				Vector3 w = _rb.angularVelocity; w.y = 0f;
@@ -103,7 +111,7 @@ public class DontDie : MonoBehaviour
 		_level = level ? _level + Time.fixedDeltaTime : 0f;
 		if ((_level > 3f && Time.time - _landed > 6f) || Time.time - _landed > 60f)
 		{
-			if (_rb != null && _drag >= 0f) _rb.angularDrag = _drag;
+			if (_rb != null && _drag >= 0f) _rb.angularDamping = _drag;
 			Destroy(this);
 		}
 	}
@@ -136,10 +144,10 @@ public class Sweaty : MonoBehaviour
 		float spd = d.magnitude / dt;
 		_lastPos = transform.position; _was = Time.time;
 		bool alive = !_ship.disabled;
-		Cry(_butt, alive && spd > Plugin.SweatSpeed.Value);
+		Cry(_butt, alive && spd > Plugin.SweatSpeed);
 		Radar r = _ship.radar as Radar;
-		bool sus = r != null && (_jam(r) > 0.05f || _guiding(r)?.Count > 0 || Baddies(r) >= Plugin.Overthinking.Value);
-		if (alive && (sus || Busy() >= Plugin.Overthinking.Value)) _panic = Time.time + 8f;
+		bool sus = r != null && (_jam(r) > 0.05f || _guiding(r)?.Count > 0 || Baddies(r) >= Plugin.Overthinking);
+		if (alive && (sus || Busy() >= Plugin.Overthinking)) _panic = Time.time + 8f;
 		Cry(_head, alive && Time.time < _panic);
 	}
 

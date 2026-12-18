@@ -94,11 +94,11 @@ internal static class AxiomVlsBurnoutPatch
 			}
 
 			boosterBody.mass = Traverse.Create(__instance).Field("dryMass").GetValue<float>();
-			boosterBody.drag = 0.1f;
-			boosterBody.angularDrag = 0.01f;
+			boosterBody.linearDamping = 0.1f;
+			boosterBody.angularDamping = 0.01f;
 			boosterBody.isKinematic = false;
 			boosterBody.interpolation = RigidbodyInterpolation.Interpolate;
-			boosterBody.velocity = ___missile.rb == null || ___missile.rb.isKinematic ? Vector3.zero : ___missile.rb.velocity;
+			boosterBody.linearVelocity = ___missile.rb == null || ___missile.rb.isKinematic ? Vector3.zero : ___missile.rb.linearVelocity;
 			Traverse.Create(__instance).Field("rb").SetValue(boosterBody);
 
 			UnityEngine.Object.Destroy(__instance.gameObject, 10f);

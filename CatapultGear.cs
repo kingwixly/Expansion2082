@@ -49,6 +49,9 @@ public class CatapultGear : MonoBehaviour
 	[SerializeField]
 	private Rigidbody catapultRigidbody;
 
+	[SerializeField]
+	private ShipPart criticalPart;
+
 	[Header("Catapult Settings")]
 	[SerializeField]
 	private float launchForceMultiplier = 1000f;
@@ -407,29 +410,7 @@ public class CatapultGear : MonoBehaviour
 
 	private bool TrackIntact()
 	{
-		if (catapultRigidbody == null)
-		{
-			return true;
-		}
-		for (int i = 0; i < 3; i++)
-		{
-			Vector3 origin = base.transform.TransformPoint(0f, 5f, launchDistance * (0.2f + 0.3f * (float)i));
-			bool flag = false;
-			RaycastHit[] array = Physics.RaycastAll(origin, -base.transform.up, 15f, -1, QueryTriggerInteraction.Ignore);
-			foreach (RaycastHit raycastHit in array)
-			{
-				if (raycastHit.rigidbody == catapultRigidbody)
-				{
-					flag = true;
-					break;
-				}
-			}
-			if (!flag)
-			{
-				return false;
-			}
-		}
-		return true;
+		return criticalPart == null || !criticalPart.IsCriticallyDamaged();
 	}
 
 	private void OnGearButtonDown(InputActionEventData data)
@@ -560,10 +541,10 @@ public class CatapultGear : MonoBehaviour
 		float fixedDeltaTime = Time.fixedDeltaTime;
 		if (catapultRigidbody != null && currentRigidbody != null)
 		{
-			Vector3 vector = base.transform.InverseTransformDirection(catapultRigidbody.velocity);
-			Vector3 vector2 = base.transform.InverseTransformDirection(currentRigidbody.velocity);
+			Vector3 vector = base.transform.InverseTransformDirection(catapultRigidbody.linearVelocity);
+			Vector3 vector2 = base.transform.InverseTransformDirection(currentRigidbody.linearVelocity);
 			float num = vector.z - vector2.z;
-			currentRigidbody.velocity += base.transform.forward * num;
+			currentRigidbody.linearVelocity += base.transform.forward * num;
 		}
 		Vector3 vector3 = base.transform.InverseTransformPoint(((Component)(object)currentAircraft).transform.position);
 		float error = Mathf.Abs(vector3.x);

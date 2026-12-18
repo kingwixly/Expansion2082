@@ -13,7 +13,7 @@ internal static class OneShotPerMissilePatch
 
 	static bool Prefix(WeaponStation __instance, Unit owner, Unit target)
 	{
-		if (!Plugin.OneShotPerMissile.Value || !(owner is Ship) || !(target is Missile) || __instance.WeaponInfo == null || !__instance.WeaponInfo.missile || __instance.WeaponInfo.gun) return true;
+		if (!Plugin.OneShotPerMissile || !(owner is Ship) || !(target is Missile) || __instance.WeaponInfo == null || !__instance.WeaponInfo.missile || __instance.WeaponInfo.gun) return true;
 		if (_last.TryGetValue(target, out float t) && Time.time - t < 3f) return false;
 		if (owner.NetworkHQ != null && owner.NetworkHQ.trackingDatabase.TryGetValue(target.persistentID, out TrackingInfo info) && info.missileAttacks > 0) return false;
 		if (_last.Count > 128) _last.Clear();

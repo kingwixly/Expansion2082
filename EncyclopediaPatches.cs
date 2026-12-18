@@ -23,7 +23,7 @@ internal static class KairosEncyclopediaPatch
 		{
 			unit.rb.position = position;
 			unit.rb.MovePosition(position);
-			unit.rb.velocity = Vector3.zero;
+			unit.rb.linearVelocity = Vector3.zero;
 			unit.rb.angularVelocity = Vector3.zero;
 		}
 	}

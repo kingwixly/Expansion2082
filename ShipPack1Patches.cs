@@ -18,15 +18,15 @@ internal static class AIHoldPatch
 
 	static void Postfix(ShipAI __instance)
 	{
-		if (!Plugin.AiMoveThingy.Value) return;
+		if (!Plugin.AiMoveThingy) return;
 		Ship ship = _ship(__instance);
 		if (ship == null || ship.rb == null) return;
-		if (Plugin.GevOnly.Value && ship.GetComponentInChildren<GroundEffectPart>() == null) return;
+		if (Plugin.GevOnly && ship.GetComponentInChildren<GroundEffectPart>() == null) return;
 		bool holding = !_commanded(__instance) && (ship.holdPosition || __instance.state == ShipAI.ShipAIState.holding);
 		if (!holding) return;
 		ShipInputs inputs = _inputs(__instance);
 		if (inputs == null) return;
-		inputs.throttle = Mathf.Clamp(Vector3.Dot(ship.rb.velocity * 0.1f, -ship.transform.forward), -1f, 1f);
+		inputs.throttle = Mathf.Clamp(Vector3.Dot(ship.rb.linearVelocity * 0.1f, -ship.transform.forward), -1f, 1f);
 		inputs.steering = 0f;
 	}
 }
@@ -38,8 +38,8 @@ internal static class BoatRainPatch
 	static void Postfix(Unit __instance)
 	{
 		if (!(__instance is Ship ship) || ship.definition == null) return;
-		if (Array.IndexOf(Plugin.BoatRain.Value.Split(','), ship.definition.jsonKey) < 0) return;
-		if (ship.startPosition.ToLocalPosition().y - Datum.LocalSeaY < 8f) return;
+		if (Array.IndexOf(Plugin.BoatRain.Split(','), ship.definition.jsonKey) < 0) return;
+		if (ship.transform.position.y - Datum.LocalSeaY < 8f) return;
 		if (ship.GetComponent<DontDie>() == null) ship.gameObject.AddComponent<DontDie>();
 	}
 }
@@ -75,7 +75,7 @@ internal static class SweatPatch
 {
 	static void Postfix(Unit __instance)
 	{
-		if (!Plugin.Sweat.Value || GameManager.IsHeadless || !(__instance is Ship) || __instance.GetComponent<Sweaty>() != null) return;
+		if (!Plugin.Sweat || GameManager.IsHeadless || !(__instance is Ship) || __instance.GetComponent<Sweaty>() != null) return;
 		__instance.gameObject.AddComponent<Sweaty>();
 	}
 }
@@ -94,9 +94,9 @@ internal static class BorrowPatch
 		foreach (MissileLauncher ml in __instance.GetComponentsInChildren<MissileLauncher>(true))
 		{
 			string n = ml.transform.parent != null ? ml.transform.parent.name : "";
-			float gap = n.StartsWith("VLS_HASM600") ? Plugin.ChillHasm.Value : n.StartsWith("VLS_TBM3") ? Plugin.ChillTbm.Value : 0f;
+			float gap = n.StartsWith("VLS_HASM600") ? Plugin.ChillHasm : n.StartsWith("VLS_TBM3") ? Plugin.ChillTbm : 0f;
 			if (gap > 0f) { _gap(ml) = gap; _last(ml) = -gap; }
-			string key = n.StartsWith("VLS_HASM600") ? Plugin.Hasm.Value : n.StartsWith("VLS_R6") ? Plugin.R6.Value : null;
+			string key = n.StartsWith("VLS_HASM600") ? Plugin.Hasm : n.StartsWith("VLS_R6") ? Plugin.R6 : null;
 			if (key == null || !Encyclopedia.Lookup.TryGetValue(key, out UnitDefinition d) || !(d is MissileDefinition md) || md.unitPrefab == null) continue;
 			Missile m = md.unitPrefab.GetComponent<Missile>();
 			WeaponInfo wi = m != null ? _info(m) : null;
@@ -118,9 +118,9 @@ internal static class NoClimbersPatch
 	{
 		WeaponInfo wi = weaponStation?.WeaponInfo;
 		if (wi == null || trackingInfo == null || __result.opportunity <= 0f) return;
-		if (!ReferenceEquals(_raw, Plugin.NoClimbers.Value)) { _raw = Plugin.NoClimbers.Value; _list = _raw.Split(','); }
+		if (!ReferenceEquals(_raw, Plugin.NoClimbers)) { _raw = Plugin.NoClimbers; _list = _raw.Split(','); }
 		if (Array.IndexOf(_list, wi.shortName) < 0) return;
-		if (trackingInfo.TryGetUnit(out Unit u) && u is Missile m && m.rb != null && m.rb.velocity.y > Plugin.ClimbSpeed.Value) __result = new OpportunityThreat(0f, 0f);
+		if (trackingInfo.TryGetUnit(out Unit u) && u is Missile m && m.rb != null && m.rb.linearVelocity.y > Plugin.ClimbSpeed) __result = new OpportunityThreat(0f, 0f);
 	}
 }
 
@@ -133,7 +133,7 @@ internal static class MindYourOwnPatch
 
 	static void Postfix(FireControl __instance, Unit target, ref bool __result)
 	{
-		if (!__result || !Plugin.MindYourOwn.Value || target == null) return;
+		if (!__result || !Plugin.MindYourOwn || target == null) return;
 		__result = false;
 		foreach (Missile m in _flying(__instance))
 		{
@@ -151,7 +151,7 @@ internal static class ShellsArentMissilesPatch
 {
 	static void Postfix(Missile __instance, PersistentID oldValue, PersistentID newValue)
 	{
-		if (!Plugin.ShellsArentMissiles.Value || __instance.NetworkHQ == null) return;
+		if (!Plugin.ShellsArentMissiles || __instance.NetworkHQ == null) return;
 		WeaponInfo wi = __instance.GetWeaponInfo();
 		if (wi == null || !wi.gun) return;
 		if (oldValue.IsValid && __instance.NetworkHQ.trackingDatabase.TryGetValue(oldValue, out TrackingInfo a)) a.missileAttacks++;

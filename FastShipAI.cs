@@ -301,7 +301,7 @@ public class FastShipAI : ShipAI
 	{
 		GlobalPosition position = new GlobalPosition(point);
 		bool dry = PathfindingAgent.RaycastTerrain(position, out RaycastHit hit) && hit.point.y > Datum.LocalSeaY - 15f;
-		if (NetworkSceneSingleton<LevelInfo>.i.seaLanes.TryGetNearestPoint(position, out GlobalPosition nearest, out _) && (dry || FastMath.Distance(position, nearest) < waypointClampRadius))
+		if (NetworkSceneSingleton<LevelInfo>.i.seaLanes.TryGetNearestPoint(position, out GlobalPosition nearest, out _, out _) && (dry || FastMath.Distance(position, nearest) < waypointClampRadius))
 		{
 			return nearest.AsVector3();
 		}
